@@ -26,7 +26,7 @@ Este é o projeto de referência que construo, aula a aula, junto com meus aluno
 
 O desenvolvimento segue a sequência das apostilas oficiais do curso. Cada conteúdo teórico vira código funcionando em sala: os alunos acompanham a implementação, reproduzem os exemplos nos próprios projetos e usam este repositório como gabarito para revisar, comparar soluções e retomar qualquer aula em que tenham faltado.
 
-Por isso o projeto cresce de forma incremental. Ele parte da estrutura básica de uma aplicação NestJS e evolui para uma API documentada, validada, com tratamento de erros, middlewares, upload de mídia e persistência em MongoDB. O repositório acompanha a turma em tempo real e recebe novos commits a cada aula.
+Por isso o projeto cresce de forma incremental. Ele parte da estrutura básica de uma aplicação NestJS (rotas, DTOs, middlewares, upload de mídia, validação com Zod e documentação Swagger) e chega a uma API persistida em MongoDB com Mongoose: CRUD completo com filtros, ordenação e paginação, relacionamentos entre coleções com *population*, hooks de schema para criptografar senhas e um filtro global que traduz os erros do banco em respostas HTTP seguras. O repositório acompanha a turma em tempo real e recebe novos commits a cada aula.
 
 ## Como navegar pelas aulas
 
@@ -44,7 +44,16 @@ Os commits são numerados de acordo com a aula correspondente. Para ver exatamen
 | 15 | Tratamento de erros, exception filters e status codes HTTP |
 | 16 | Validação de dados com schemas Zod e pipes personalizados |
 | 17 | Documentação da API com Swagger (OpenAPI) |
-| 18 | Integração com MongoDB (Mongoose) e segurança |
+| 18 | Integração Node.js–MongoDB e segurança (variáveis de ambiente com `@nestjs/config`) |
+| 19 | Introdução ao Mongoose ODM: conexão gerenciada pelo Nest com `MongooseModule.forRootAsync` |
+| 20 | Schemas e Models com Mongoose: modelagem do `Produto` com validações no schema |
+| 21 | CRUD com Mongoose: **Create** (Model injetado no service, campo `unique`) |
+| 22 | CRUD com Mongoose: **Read**, com filtro por categoria, ordenação por preço e paginação |
+| 23 | CRUD com Mongoose: **Update** parcial com `$set` e `runValidators` |
+| 24 | CRUD com Mongoose: **Delete** com regra de negócio (só remove produto com estoque zerado) |
+| 25 | Relacionamentos entre coleções (`Produto` → `Categoria`) e *population* |
+| 26 | Middlewares do Mongoose (hooks): `pre('save')` com hash de senha via bcrypt no recurso `usuarios` |
+| 27 | Tratamento de exceções de banco: filtro global que converte erros do MongoDB em status HTTP |
 
 > A aula 14 foi desenvolvida em um repositório à parte, por isso não aparece nesta sequência.
 
@@ -53,13 +62,16 @@ Os commits são numerados de acordo com a aula correspondente. Para ver exatamen
 ## O que o projeto aborda
 
 - **Arquitetura NestJS:** módulos, controllers, services, injeção de dependência e DTOs
-- **API REST completa:** CRUD com os verbos HTTP e rotas dinâmicas nos recursos `livros`, `produtos`, `convidados` e `colaboradores`
+- **API REST completa:** CRUD com os verbos HTTP e rotas dinâmicas nos recursos `livros`, `produtos`, `convidados`, `colaboradores`, `categorias` e `usuarios`
 - **Manipulação de mídia:** upload e entrega de arquivos com Multer
 - **Middlewares:** registro de logs das requisições
-- **Tratamento de erros:** filtro global de exceções HTTP com respostas padronizadas
+- **Tratamento de erros:** filtro de exceções HTTP com respostas padronizadas e filtro global para erros do banco (duplicidade → `409`, ID inválido → `400`, validação → `422`, banco indisponível → `503`), sem expor detalhes internos ao cliente
 - **Validação:** pipe personalizado com Zod para validar o corpo das requisições
 - **Documentação:** Swagger/OpenAPI gerado a partir do código
-- **Persistência:** MongoDB com Mongoose, local ou no Atlas
+- **Persistência:** MongoDB com Mongoose, local ou no Atlas, com conexão gerenciada pelo `MongooseModule`
+- **Modelagem de dados:** schemas com validações (`required`, `min`, `unique`, `trim`), `timestamps` e referências entre coleções com `populate`
+- **Consultas:** filtros, ordenação e paginação (5 itens por página) em `GET /produtos`
+- **Hooks do Mongoose:** `pre('save')` que criptografa a senha com bcrypt; as listagens de usuários nunca devolvem a senha
 - **Configuração:** variáveis de ambiente com `@nestjs/config`
 - **Qualidade:** testes automatizados com Vitest e Supertest, lint com Oxlint e formatação com Prettier
 
@@ -69,7 +81,8 @@ Os commits são numerados de acordo com a aula correspondente. Para ver exatamen
 |---|---|
 | Framework | NestJS, Express |
 | Linguagem | TypeScript |
-| Banco de dados | MongoDB, Mongoose |
+| Banco de dados | MongoDB, Mongoose, `@nestjs/mongoose` |
+| Segurança | bcrypt (hash de senhas) |
 | Validação | Zod |
 | Documentação | Swagger (`@nestjs/swagger`) |
 | Upload | Multer |
@@ -81,17 +94,21 @@ Os commits são numerados de acordo com a aula correspondente. Para ver exatamen
 ```
 src/
 ├── admin/            # Rotas administrativas
+├── categorias/       # Categorias referenciadas pelos produtos (MongoDB)
 ├── colaboradores/    # Recurso persistido no MongoDB (schema Mongoose)
-├── common/pipes/     # Pipe de validação com Zod
+├── common/
+│   ├── filters/      # Filtro global de erros do MongoDB/Mongoose
+│   └── pipes/        # Pipe de validação com Zod
 ├── convidados/       # CRUD com DTOs, interfaces e service
 ├── filtros/          # Filtro global de exceções HTTP
 ├── livros/           # CRUD de livros
 ├── logger/           # Middleware de log
 ├── media/            # Upload e entrega de imagens/arquivos
-├── produtos/         # CRUD de produtos
+├── produtos/         # CRUD de produtos no MongoDB, com filtros, paginação e population
 ├── seguranca/        # Rotas de exemplo de segurança
-├── app.module.ts
-└── main.ts           # Bootstrap da aplicação e configuração do Swagger
+├── usuarios/         # Usuários com hook pre('save') e senha criptografada (bcrypt)
+├── app.module.ts     # Conexão com o MongoDB e registro dos Models
+└── main.ts           # Bootstrap, Swagger e filtro global de erros do banco
 ```
 
 ## Como executar
