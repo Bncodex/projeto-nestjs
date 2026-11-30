@@ -8,9 +8,12 @@ import {
 import { vi } from 'vitest';
 import { ProdutosService } from './produtos.service.js';
 import { Produto } from './schemas/produto.schema.js';
+
 describe('ProdutosService', () => {
   let service: ProdutosService;
+
   // Model falso: os testes não precisam do MongoDB.
+
   const produtoModel = {
     create: vi.fn(),
     find: vi.fn(),
@@ -23,6 +26,7 @@ describe('ProdutosService', () => {
     select: vi.fn(),
     populate: vi.fn(),
     sort: vi.fn(),
+
     skip: vi.fn(),
     limit: vi.fn(),
     exec: vi.fn(),
@@ -65,25 +69,6 @@ describe('ProdutosService', () => {
     expect(produtoModel.create).toHaveBeenCalledWith(dto);
     expect(criado).toMatchObject({ _id: 'abc123' });
   });
-  it('create deve lançar 409 para nome duplicado (11000)', async () => {
-    produtoModel.create.mockRejectedValue({
-      code: 11000,
-    });
-    await expect(service.create(dto)).rejects.toThrow(
-      new ConflictException('Este equipamento já está registrado no sistema'),
-    );
-  });
-  it('create deve lançar 400 para ValidationError', async () => {
-    produtoModel.create.mockRejectedValue({
-      name: 'ValidationError',
-      errors: {
-        categoria: { message: 'categoria inválida' },
-      },
-    });
-    await expect(service.create(dto)).rejects.toThrow(
-      new BadRequestException('categoria inválida'),
-    );
-  });
   it('create deve repassar outros erros', async () => {
     const falha = new Error('banco fora do ar');
     produtoModel.create.mockRejectedValue(falha);
@@ -117,23 +102,12 @@ describe('ProdutosService', () => {
       preco: -1,
     });
   });
+
   it('findAll volta à página 1 se a página for inválida', async () => {
     await service.findAll({ pagina: 'abc' });
     expect(consulta.skip).toHaveBeenCalledWith(0);
     await service.findAll({ pagina: '-3' });
     expect(consulta.skip).toHaveBeenLastCalledWith(0);
-  });
-  it('findAll deve lançar 400 para filtro de categoria inválido', async () => {
-    consulta.exec.mockRejectedValue({
-      name: 'CastError',
-    });
-    await expect(
-      service.findAll({ categoria: 'nao-e-objectid' }),
-    ).rejects.toThrow(
-      new BadRequestException(
-        'O filtro categoria deve ser o ObjectId de uma Categoria existente',
-      ),
-    );
   });
   // Consulta falsa: findById(...).select(...) devolve o valor.
   const consultaCom = (resultado: unknown, erro = false) => ({
@@ -167,12 +141,6 @@ describe('ProdutosService', () => {
       new NotFoundException(`Produto com ID ${ID} não encontrado`),
     );
   });
-  it('findOne deve lançar 400 para ID inválido', async () => {
-    produtoModel.findById.mockReturnValue(comPopulate(erroDeId, true));
-    await expect(service.findOne('abc')).rejects.toThrow(
-      new BadRequestException('O ID fornecido não é um ObjectId válido'),
-    );
-  });
   describe('update', () => {
     let log: ReturnType<typeof vi.spyOn>;
     beforeEach(() => {
@@ -186,6 +154,7 @@ describe('ProdutosService', () => {
     it('deve devolver o documento já atualizado', async () => {
       const doc = { _id: ID, preco: 2500 };
       atualizacao(doc);
+
       await expect(service.update(ID, { preco: 2500 })).resolves.toBe(doc);
       expect(produtoModel.findByIdAndUpdate).toHaveBeenCalledWith(
         ID,
@@ -205,6 +174,7 @@ describe('ProdutosService', () => {
       } as never);
       expect(produtoModel.findByIdAndUpdate).toHaveBeenCalledWith(
         ID,
+
         { $set: { preco: 10 } },
         expect.anything(),
       );
@@ -213,45 +183,6 @@ describe('ProdutosService', () => {
       atualizacao(null);
       await expect(service.update(ID, { preco: 1 })).rejects.toThrow(
         NotFoundException,
-      );
-    });
-    it('deve lançar 400 para ID mal formado', async () => {
-      atualizacao(erroDeId, true);
-      await expect(service.update('abc', { preco: 1 })).rejects.toThrow(
-        new BadRequestException('O ID fornecido não é um ObjectId válido'),
-      );
-    });
-    it('deve lançar 400 para valor que não vira número', async () => {
-      atualizacao(
-        {
-          name: 'CastError',
-          path: 'preco',
-          message: 'Cast to Number failed',
-        },
-        true,
-      );
-      await expect(
-        service.update(ID, { preco: 'abc' as never }),
-      ).rejects.toThrow(new BadRequestException('Cast to Number failed'));
-    });
-    it('deve lançar 400 para ValidationError', async () => {
-      atualizacao(
-        {
-          name: 'ValidationError',
-          errors: {
-            preco: { message: 'preço inválido' },
-          },
-        },
-        true,
-      );
-      await expect(service.update(ID, { preco: -1 })).rejects.toThrow(
-        new BadRequestException('preço inválido'),
-      );
-    });
-    it('deve lançar 409 para nome duplicado', async () => {
-      atualizacao({ code: 11000 }, true);
-      await expect(service.update(ID, { nome: 'Repetido' })).rejects.toThrow(
-        ConflictException,
       );
     });
     it('deve alertar estoque crítico (menor que 5)', async () => {
@@ -275,27 +206,49 @@ describe('ProdutosService', () => {
       await expect(service.delete(ID)).resolves.toBeUndefined();
       expect(produtoModel.findByIdAndDelete).toHaveBeenCalledWith(ID);
     });
-    it('deve recusar (400) se houver estoque', async () => {
-      produtoModel.findById.mockReturnValue(
-        comPopulate({ _id: ID, estoque: 3 }),
-      );
-      await expect(service.delete(ID)).rejects.toThrow(
-        new BadRequestException(
-          'Não é possível excluir produtos com itens em estoque',
-        ),
-      );
-      expect(produtoModel.findByIdAndDelete).not.toHaveBeenCalled();
-    });
     it('deve lançar 404 se o produto não existir', async () => {
       produtoModel.findById.mockReturnValue(comPopulate(null));
       await expect(service.delete(ID)).rejects.toThrow(NotFoundException);
       expect(produtoModel.findByIdAndDelete).not.toHaveBeenCalled();
     });
-    it('deve lançar 400 para ID mal formado', async () => {
-      produtoModel.findById.mockReturnValue(comPopulate(erroDeId, true));
-      await expect(service.delete('abc')).rejects.toThrow(
-        new BadRequestException('O ID fornecido não é um ObjectId válido'),
+  });
+  describe('erros do banco (Aula 27)', () => {
+    // O service não traduz mais: o erro bruto sobe até o
+    // MongoExceptionFilter, que é testado à parte.
+    it('create deixa o erro 11000 subir intacto', async () => {
+      const bruto = { code: 11000 };
+      produtoModel.create.mockRejectedValue(bruto);
+      await expect(service.create(dto)).rejects.toBe(bruto);
+    });
+    it('findOne deixa o CastError subir intacto', async () => {
+      const bruto = { name: 'CastError', path: '_id' };
+      produtoModel.findById.mockReturnValue(comPopulate(bruto, true));
+      await expect(service.findOne('abc')).rejects.toBe(bruto);
+    });
+
+    it('update deixa o ValidationError subir intacto', async () => {
+      const bruto = {
+        name: 'ValidationError',
+        errors: {},
+      };
+      produtoModel.findByIdAndUpdate.mockReturnValue(consultaCom(bruto, true));
+      await expect(service.update(ID, { preco: -1 })).rejects.toBe(bruto);
+    });
+    it('findAll deixa o CastError do filtro subir intacto', async () => {
+      const bruto = { name: 'CastError' };
+      consulta.exec.mockRejectedValue(bruto);
+      await expect(
+        service.findAll({
+          categoria: 'nao-e-objectid',
+        }),
+      ).rejects.toBe(bruto);
+    });
+    it('delete recusa (400) produto com estoque', async () => {
+      produtoModel.findById.mockReturnValue(
+        comPopulate({ _id: ID, estoque: 3 }),
       );
+      await expect(service.delete(ID)).rejects.toThrow(BadRequestException);
+      expect(produtoModel.findByIdAndDelete).not.toHaveBeenCalled();
     });
   });
 });

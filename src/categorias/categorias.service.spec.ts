@@ -1,6 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/mongoose';
-import { BadRequestException } from '@nestjs/common';
 import { vi } from 'vitest';
 import { CategoriasService } from './categorias.service.js';
 import { Categoria } from './schemas/categoria.schema.js';
@@ -47,20 +46,19 @@ describe('CategoriasService', () => {
     });
     expect(categoriaModel.create).toHaveBeenCalledWith(dto);
   });
-  it('create deve lançar 400 para ValidationError', async () => {
-    categoriaModel.create.mockRejectedValue({
-      name: 'ValidationError',
-      message: 'nome é obrigatório',
-    });
-    await expect(service.create({ nome: '' })).rejects.toThrow(
-      BadRequestException,
-    );
-  });
   it('findAll deve listar por nome, sem o __v', async () => {
     await service.findAll();
     expect(consulta.select).toHaveBeenCalledWith('-__v');
     expect(consulta.sort).toHaveBeenCalledWith({
       nome: 1,
     });
+  });
+  it('create deixa o ValidationError subir intacto', async () => {
+    const bruto = {
+      name: 'ValidationError',
+      errors: {},
+    };
+    categoriaModel.create.mockRejectedValue(bruto);
+    await expect(service.create({ nome: '' })).rejects.toBe(bruto);
   });
 });
