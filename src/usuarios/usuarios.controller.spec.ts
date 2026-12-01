@@ -10,6 +10,7 @@ describe('UsuariosController', () => {
     findAll: vi.fn(),
     findOne: vi.fn(),
     update: vi.fn(),
+    validar: vi.fn(),
   };
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -56,5 +57,15 @@ describe('UsuariosController', () => {
     expect(usuariosService.update).toHaveBeenCalledWith('abc', {
       nome: 'Novo',
     });
+  });
+  it('validar deve repassar e-mail e senha ao service', async () => {
+    usuariosService.validar.mockResolvedValue('Acesso Permitido');
+    await expect(
+      controller.validar({
+        email: 'a@b.com',
+        senha: 'senai123',
+      }),
+    ).resolves.toBe('Acesso Permitido');
+    expect(usuariosService.validar).toHaveBeenCalledWith('a@b.com', 'senai123');
   });
 });

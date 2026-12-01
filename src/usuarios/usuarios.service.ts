@@ -1,9 +1,15 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import * as bcrypt from 'bcrypt';
 import { CreateUsuarioDto } from './dto/create-usuario.dto.js';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto.js';
 import { Usuario } from './schemas/usuario.schema.js';
+
+// Hash bcrypt (custo 10) de uma senha qualquer: usado só para
+// igualar o tempo de resposta quando o e-mail não existe.
+const HASH_FALSO =
+  '$2b$10$KcdZ7uDvIXunCKX0M0AxLew9yWGGdFaBxsxAAk0mDF37g76BBHME6';
 
 // Aula 27: os erros do banco (E11000, CastError...) sobem
 // intactos até o MongoExceptionFilter global.
@@ -33,7 +39,6 @@ export class UsuariosService {
     }
     return usuario;
   }
-  
   // Atenção: findByIdAndUpdate NÃO dispara o hook pre('save').
   // Por isso buscamos o documento, alteramos e usamos save().
   async update(id: string, dto: UpdateUsuarioDto) {
@@ -47,5 +52,26 @@ export class UsuariosService {
     if (dto.senha !== undefined) usuario.senha = dto.senha;
     await usuario.save();
     return this.findOne(id);
+  }
+  
+  // Aula 29: Verificação Extra. Compara a senha digitada com
+  // o hash do banco usando bcrypt.compare() (nunca
+  // "descriptografa"). E-mail inexistente responde IGUAL a
+  // senha errada, para não revelar quais e-mails existem.
+  async validar(email: string, senha: string): Promise<string> {
+    // Corpo sem e-mail ou senha (ou de outro tipo): recusa.
+    if (typeof email !== 'string' || typeof senha !== 'string') {
+      return 'Senha Incorreta';
+    }
+    // Aqui o hash é necessário: não usamos select('-senha').
+    const usuario = await this.usuarioModel.findOne({
+      email: email.trim().toLowerCase(),
+    });
+    // Sem usuário, comparamos com um hash falso só para gastar
+    // o mesmo tempo: assim o tempo de resposta não revela se o
+    // e-mail existe.
+    const hash = usuario ? usuario.senha : HASH_FALSO;
+    const senhaValida = await bcrypt.compare(senha, hash);
+    return usuario && senhaValida ? 'Acesso Permitido' : 'Senha Incorreta';
   }
 }
