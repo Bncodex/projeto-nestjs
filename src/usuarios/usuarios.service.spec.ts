@@ -9,6 +9,7 @@ import { vi } from 'vitest';
 import * as bcrypt from 'bcrypt';
 import { UsuariosService } from './usuarios.service.js';
 import { Usuario } from './schemas/usuario.schema.js';
+
 describe('UsuariosService', () => {
   let service: UsuariosService;
   // Model falso: os testes não precisam do MongoDB.
@@ -43,9 +44,11 @@ describe('UsuariosService', () => {
     }).compile();
     service = module.get<UsuariosService>(UsuariosService);
   });
+
   it('should be defined', () => {
     expect(service).toBeDefined();
   });
+
   it('create deve gravar e devolver sem a senha', async () => {
     usuarioModel.create.mockResolvedValue({});
     const sel = comSelect({
@@ -62,6 +65,7 @@ describe('UsuariosService', () => {
     });
     expect(sel.select).toHaveBeenCalledWith('-senha -__v');
   });
+
   it('findAll nunca deve pedir a senha', async () => {
     const consulta = {
       select: vi.fn().mockReturnThis(),
@@ -71,10 +75,12 @@ describe('UsuariosService', () => {
     await service.findAll();
     expect(consulta.select).toHaveBeenCalledWith('-senha -__v');
   });
+
   it('findOne deve lançar 404 se não existir', async () => {
     usuarioModel.findById.mockReturnValue(comSelect(null));
     await expect(service.findOne(ID)).rejects.toThrow(NotFoundException);
   });
+
   describe('update', () => {
     it('deve usar save() (para disparar o hook), não findByIdAndUpdate', async () => {
       const save = vi.fn().mockResolvedValue(undefined);
@@ -90,6 +96,7 @@ describe('UsuariosService', () => {
       expect(save).toHaveBeenCalledTimes(1);
       expect(r).toMatchObject({ nome: 'Novo' });
     });
+
     it('só altera os campos enviados', async () => {
       const doc = {
         nome: 'A',
@@ -104,6 +111,7 @@ describe('UsuariosService', () => {
       expect(doc.email).toBe('a@a.com');
       expect(doc.senha).toBe('hash');
     });
+
     it('deve lançar 404 se o usuário não existir', async () => {
       usuarioModel.findById.mockReturnValue(Promise.resolve(null));
       await expect(service.update(ID, { nome: 'X' })).rejects.toThrow(
@@ -114,16 +122,19 @@ describe('UsuariosService', () => {
   describe('erros do banco (Aula 27)', () => {
     // O service não traduz mais: o erro bruto sobe até o
     // MongoExceptionFilter.
+
     it('create deixa o erro 11000 subir intacto', async () => {
       const bruto = { code: 11000 };
       usuarioModel.create.mockRejectedValue(bruto);
       await expect(service.create(dto)).rejects.toBe(bruto);
     });
+
     it('findOne deixa o CastError subir intacto', async () => {
       const bruto = { name: 'CastError' };
       usuarioModel.findById.mockReturnValue(comSelect(bruto, true));
       await expect(service.findOne('abc')).rejects.toBe(bruto);
     });
+
     it('update deixa o erro 11000 do save() subir intacto', async () => {
       const bruto = { code: 11000 };
       const doc = {
@@ -135,6 +146,42 @@ describe('UsuariosService', () => {
       ).rejects.toBe(bruto);
     });
   });
+
+  describe('validarCredenciais (Aula 30)', () => {
+    it('devolve o usuário quando e-mail e senha conferem', async () => {
+      const hash = await bcrypt.hash('senai123', 4);
+      const doc = {
+        _id: ID,
+        email: 'a@a.com',
+        senha: hash,
+      };
+      usuarioModel.findOne.mockResolvedValue(doc);
+      await expect(
+        service.validarCredenciais('a@a.com', 'senai123'),
+      ).resolves.toBe(doc);
+    });
+
+    it('devolve null com a senha errada', async () => {
+      const hash = await bcrypt.hash('senai123', 4);
+      usuarioModel.findOne.mockResolvedValue({
+        senha: hash,
+      });
+      await expect(
+        service.validarCredenciais('a@a.com', 'errada'),
+      ).resolves.toBeNull();
+    });
+
+    it('devolve null com e-mail inexistente ou corpo inválido', async () => {
+      usuarioModel.findOne.mockResolvedValue(null);
+      await expect(
+        service.validarCredenciais('x@x.com', 'qualquer'),
+      ).resolves.toBeNull();
+      await expect(
+        service.validarCredenciais(undefined as never, undefined as never),
+      ).resolves.toBeNull();
+    });
+  });
+
   describe('validar (Aula 29)', () => {
     it('corpo sem e-mail ou senha é recusado sem consultar o banco', async () => {
       await expect(
@@ -142,6 +189,7 @@ describe('UsuariosService', () => {
       ).resolves.toBe('Senha Incorreta');
       expect(usuarioModel.findOne).not.toHaveBeenCalled();
     });
+
     it('e-mail inexistente também gasta o tempo do bcrypt', async () => {
       usuarioModel.findOne.mockResolvedValue(null);
       const t0 = performance.now();
@@ -149,6 +197,7 @@ describe('UsuariosService', () => {
       // Custo 10 leva dezenas de ms; sem o hash falso seria ~0.
       expect(performance.now() - t0).toBeGreaterThan(15);
     });
+
     it('deve devolver "Acesso Permitido" com a senha certa', async () => {
       const hash = await bcrypt.hash('senai123', 4);
       usuarioModel.findOne.mockResolvedValue({
@@ -161,6 +210,7 @@ describe('UsuariosService', () => {
         email: 'diego@empresa.com',
       });
     });
+
     it('deve devolver "Senha Incorreta" com a senha errada', async () => {
       const hash = await bcrypt.hash('senai123', 4);
       usuarioModel.findOne.mockResolvedValue({
@@ -170,6 +220,7 @@ describe('UsuariosService', () => {
         service.validar('diego@empresa.com', 'errada'),
       ).resolves.toBe('Senha Incorreta');
     });
+
     it('e-mail inexistente responde igual a senha errada', async () => {
       usuarioModel.findOne.mockResolvedValue(null);
       await expect(

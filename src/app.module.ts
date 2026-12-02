@@ -1,6 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
+import { JwtModule } from '@nestjs/jwt';
 import type { Connection } from 'mongoose';
 import { Produto, ProdutoSchema } from './produtos/schemas/produto.schema.js';
 import {
@@ -12,6 +13,8 @@ import { CategoriasService } from './categorias/categorias.service.js';
 import { Usuario, UsuarioSchema } from './usuarios/schemas/usuario.schema.js';
 import { UsuariosController } from './usuarios/usuarios.controller.js';
 import { UsuariosService } from './usuarios/usuarios.service.js';
+import { AuthController } from './auth/auth.controller.js';
+import { AuthService } from './auth/auth.service.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { ConvidadosController } from './convidados/convidados.controller.js';
@@ -55,6 +58,16 @@ import { ColaboradoresController } from './colaboradores/colaboradores.controlle
       }),
       inject: [ConfigService],
     }),
+    // Aula 30: assina os tokens JWT. A chave vem do .env
+    // (nunca no código) e o token vale por 1 dia.
+    JwtModule.registerAsync({
+      imports: [ConfigModule],
+      useFactory: (configService: ConfigService) => ({
+        secret: configService.get<string>('JWT_SECRET'),
+        signOptions: { expiresIn: '1d' },
+      }),
+      inject: [ConfigService],
+    }),
     // Aula 20: registra o Schema/Model de Produto.
     MongooseModule.forFeature([
       { name: Produto.name, schema: ProdutoSchema },
@@ -73,8 +86,10 @@ import { ColaboradoresController } from './colaboradores/colaboradores.controlle
     AdminController,
     ProdutosController,
     ColaboradoresController,
+
     CategoriasController,
     UsuariosController,
+    AuthController,
   ],
   providers: [
     AppService,
@@ -83,6 +98,7 @@ import { ColaboradoresController } from './colaboradores/colaboradores.controlle
     ProdutosService,
     CategoriasService,
     UsuariosService,
+    AuthService,
   ],
 })
 export class AppModule implements NestModule {
