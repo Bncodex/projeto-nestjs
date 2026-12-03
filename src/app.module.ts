@@ -2,6 +2,7 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import { JwtModule } from '@nestjs/jwt';
+import { PassportModule } from '@nestjs/passport';
 import type { Connection } from 'mongoose';
 import { Produto, ProdutoSchema } from './produtos/schemas/produto.schema.js';
 import {
@@ -15,6 +16,7 @@ import { UsuariosController } from './usuarios/usuarios.controller.js';
 import { UsuariosService } from './usuarios/usuarios.service.js';
 import { AuthController } from './auth/auth.controller.js';
 import { AuthService } from './auth/auth.service.js';
+import { JwtStrategy } from './auth/jwt.strategy.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { ConvidadosController } from './convidados/convidados.controller.js';
@@ -28,7 +30,6 @@ import { LoggerMiddleware } from './logger/logger.middleware.js';
 import { ProdutosController } from './produtos/produtos.controller.js';
 import { ProdutosService } from './produtos/produtos.service.js';
 import { ColaboradoresController } from './colaboradores/colaboradores.controller.js';
-
 @Module({
   imports: [
     // Aula 18: variáveis de ambiente em toda a aplicação.
@@ -68,6 +69,8 @@ import { ColaboradoresController } from './colaboradores/colaboradores.controlle
       }),
       inject: [ConfigService],
     }),
+    // Aula 31: base do Passport (estratégias de login).
+    PassportModule,
     // Aula 20: registra o Schema/Model de Produto.
     MongooseModule.forFeature([
       { name: Produto.name, schema: ProdutoSchema },
@@ -86,7 +89,6 @@ import { ColaboradoresController } from './colaboradores/colaboradores.controlle
     AdminController,
     ProdutosController,
     ColaboradoresController,
-
     CategoriasController,
     UsuariosController,
     AuthController,
@@ -99,6 +101,8 @@ import { ColaboradoresController } from './colaboradores/colaboradores.controlle
     CategoriasService,
     UsuariosService,
     AuthService,
+    // Aula 31: a estratégia que valida o token JWT.
+    JwtStrategy,
   ],
 })
 export class AppModule implements NestModule {
