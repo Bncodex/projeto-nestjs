@@ -27,7 +27,21 @@ describe('UsuarioSchema (hook pre-save)', () => {
       email: 'ana@empresa.com',
       senha,
     });
-  // Cole ANTES do teste "deve criptografar a senha de um usuário novo":
+
+  it('refreshTokenHash nunca sai nas consultas normais (select: false)', () => {
+    const caminho = UsuarioSchema.path('refreshTokenHash');
+    expect(caminho.options.select).toBe(false);
+  });
+  
+  it('refreshTokenHash não tem valor padrão', () => {
+    const doc = new Modelo({
+      nome: 'Ana',
+      email: 'ana@empresa.com',
+      senha: 'x',
+    });
+    expect(doc.refreshTokenHash).toBeUndefined();
+  });
+
   it('usuário novo nasce com o perfil operador (Aula 32)', () => {
     const doc = new Modelo({
       nome: 'Ana',
@@ -57,6 +71,7 @@ describe('UsuarioSchema (hook pre-save)', () => {
     expect(erro).toBeDefined();
     expect(Object.keys(erro?.errors ?? {})).toEqual(['roles.0']);
   });
+
   it('deve criptografar a senha de um usuário novo', async () => {
     const doc = new Modelo({
       nome: 'Ana',

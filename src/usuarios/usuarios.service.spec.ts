@@ -1,10 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/mongoose';
-import {
-  BadRequestException,
-  ConflictException,
-  NotFoundException,
-} from '@nestjs/common';
+import {BadRequestException,ConflictException,NotFoundException,} from '@nestjs/common';
 import { vi } from 'vitest';
 import * as bcrypt from 'bcrypt';
 import { UsuariosService } from './usuarios.service.js';
@@ -18,6 +14,7 @@ describe('UsuariosService', () => {
     find: vi.fn(),
     findOne: vi.fn(),
     findById: vi.fn(),
+    updateOne: vi.fn(),
   };
   const ID = '64f3a1b2c9e0d1f2a3b4c5d6';
   const dto = {
@@ -66,7 +63,7 @@ describe('UsuariosService', () => {
     expect(sel.select).toHaveBeenCalledWith('-senha -__v');
   });
 
-  // Cole ANTES do teste "findAll nunca deve pedir a senha":
+  // Correção conforme material aula 32 página 73.
   it('create ignora campos extras como roles (Aula 32)', async () => {
     usuarioModel.create.mockResolvedValue({});
     usuarioModel.findOne.mockReturnValue(comSelect({}));
@@ -81,6 +78,40 @@ describe('UsuariosService', () => {
       senha: dto.senha,
     });
   });
+
+  describe('refresh token (Aula 33)', () => {
+    it('buscarParaRefresh pede o hash de propósito (+refreshTokenHash)', async () => {
+      const consulta = {
+        select: vi.fn().mockReturnThis(),
+        exec: vi.fn().mockResolvedValue({ email: 'a@a.com' }),
+      };
+      usuarioModel.findById.mockReturnValue(consulta);
+      await expect(service.buscarParaRefresh(ID)).resolves.toEqual({
+        email: 'a@a.com',
+      });
+      expect(usuarioModel.findById).toHaveBeenCalledWith(ID);
+      expect(consulta.select).toHaveBeenCalledWith('+refreshTokenHash');
+    });
+
+    it('salvarRefreshTokenHash grava o hash com $set', async () => {
+      usuarioModel.updateOne.mockResolvedValue({});
+      await service.salvarRefreshTokenHash(ID, '$2b$hash');
+      expect(usuarioModel.updateOne).toHaveBeenCalledWith(
+        { _id: ID },
+        { $set: { refreshTokenHash: '$2b$hash' } },
+      );
+    });
+
+    it('limparRefreshTokenHash remove o campo com $unset', async () => {
+      usuarioModel.updateOne.mockResolvedValue({});
+      await service.limparRefreshTokenHash(ID);
+      expect(usuarioModel.updateOne).toHaveBeenCalledWith(
+        { _id: ID },
+        { $unset: { refreshTokenHash: '' } },
+      );
+    });
+  });
+
   it('findAll nunca deve pedir a senha', async () => {
     const consulta = {
       select: vi.fn().mockReturnThis(),
@@ -88,7 +119,7 @@ describe('UsuariosService', () => {
     };
     usuarioModel.find.mockReturnValue(consulta);
     await service.findAll();
-    expect(consulta.select).toHaveBeenCalledWith('-senha -__v');
+    expect(consulta.select).toHaveBeenCalledWith('-senha-__v');
   });
 
   it('findOne deve lançar 404 se não existir', async () => {
@@ -134,6 +165,7 @@ describe('UsuariosService', () => {
       );
     });
   });
+
   describe('erros do banco (Aula 27)', () => {
     // O service não traduz mais: o erro bruto sobe até o
     // MongoExceptionFilter.

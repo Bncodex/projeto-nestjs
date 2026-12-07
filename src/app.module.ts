@@ -5,10 +5,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import type { Connection } from 'mongoose';
 import { Produto, ProdutoSchema } from './produtos/schemas/produto.schema.js';
-import {
-  Categoria,
-  CategoriaSchema,
-} from './categorias/schemas/categoria.schema.js';
+import {Categoria,CategoriaSchema,} from './categorias/schemas/categoria.schema.js';
 import { CategoriasController } from './categorias/categorias.controller.js';
 import { CategoriasService } from './categorias/categorias.service.js';
 import { Usuario, UsuarioSchema } from './usuarios/schemas/usuario.schema.js';
@@ -17,6 +14,7 @@ import { UsuariosService } from './usuarios/usuarios.service.js';
 import { AuthController } from './auth/auth.controller.js';
 import { AuthService } from './auth/auth.service.js';
 import { JwtStrategy } from './auth/jwt.strategy.js';
+import { JwtRefreshStrategy } from './auth/jwt-refresh.strategy.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { ConvidadosController } from './convidados/convidados.controller.js';
@@ -30,6 +28,7 @@ import { LoggerMiddleware } from './logger/logger.middleware.js';
 import { ProdutosController } from './produtos/produtos.controller.js';
 import { ProdutosService } from './produtos/produtos.service.js';
 import { ColaboradoresController } from './colaboradores/colaboradores.controller.js';
+
 @Module({
   imports: [
     // Aula 18: variáveis de ambiente em toda a aplicação.
@@ -60,12 +59,16 @@ import { ColaboradoresController } from './colaboradores/colaboradores.controlle
       inject: [ConfigService],
     }),
     // Aula 30: assina os tokens JWT. A chave vem do .env
-    // (nunca no código) e o token vale por 1 dia.
+    // (nunca no código). Aula 33: o Access Token agora vale 15 min
+    // (JWT_ACCESS_EXPIRES_IN no .env permite trocar).
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: (configService: ConfigService) => ({
         secret: configService.get<string>('JWT_SECRET'),
-        signOptions: { expiresIn: '1d' },
+        signOptions: {
+          expiresIn: (configService.get<string>('JWT_ACCESS_EXPIRES_IN') ??
+            '15m') as never,
+        },
       }),
       inject: [ConfigService],
     }),
@@ -103,6 +106,8 @@ import { ColaboradoresController } from './colaboradores/colaboradores.controlle
     AuthService,
     // Aula 31: a estratégia que valida o token JWT.
     JwtStrategy,
+    // Aula 33: a estratégia que valida o Refresh Token.
+    JwtRefreshStrategy,
   ],
 })
 export class AppModule implements NestModule {

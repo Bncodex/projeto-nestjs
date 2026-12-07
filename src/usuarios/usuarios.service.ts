@@ -6,10 +6,10 @@ import { CreateUsuarioDto } from './dto/create-usuario.dto.js';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto.js';
 import { Usuario } from './schemas/usuario.schema.js';
 import type { UsuarioDocument } from './schemas/usuario.schema.js';
+
 // Hash bcrypt (custo 10) de uma senha qualquer: usado só para
 // igualar o tempo de resposta quando o e-mail não existe.
-const HASH_FALSO =
-  '$2b$10$KcdZ7uDvIXunCKX0M0AxLew9yWGGdFaBxsxAAk0mDF37g76BBHME6';
+const HASH_FALSO = '$2b$10$KcdZ7uDvIXunCKX0M0AxLew9yWGGdFaBxsxAAk0mDF37g76BBHME6';
 // Aula 27: os erros do banco (E11000, CastError...) sobem
 // intactos até o MongoExceptionFilter global.
 @Injectable()
@@ -36,11 +36,31 @@ export class UsuariosService {
       })
       .select('-senha -__v');
   }
+  // Aula 33: dados para validar um Refresh Token. O hash fica
+  // fora das consultas normais; aqui pedimos de propósito.
+  buscarParaRefresh(id: string) {
+    return this.usuarioModel.findById(id).select('+refreshTokenHash').exec();
+  }
+  // Aula 33: guarda o hash do Refresh Token (login).
+  async salvarRefreshTokenHash(id: string, hash: string) {
+    await this.usuarioModel.updateOne(
+      { _id: id },
+      { $set: { refreshTokenHash: hash } },
+    );
+  }
+  // Aula 33: logout global. Sem hash, nenhum token vale.
+  async limparRefreshTokenHash(id: string) {
+    await this.usuarioModel.updateOne(
+      { _id: id },
+      { $unset: { refreshTokenHash: '' } },
+    );
+  }
   findAll() {
-    return this.usuarioModel.find().select('-senha -__v').exec();
+    return this.usuarioModel.find().select('-senha-__v').exec();
   }
   async findOne(id: string) {
-    const usuario = await this.usuarioModel.findById(id).select('-senha -__v');
+    const usuario = await this.usuarioModel.findById(id).select('-senha-__v');
+
     if (!usuario) {
       throw new NotFoundException(`Usuário com ID ${id} não encontrado`);
     }
