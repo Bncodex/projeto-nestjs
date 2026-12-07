@@ -14,6 +14,7 @@ describe('JwtStrategy', () => {
     ).toEqual({
       userId: '64f3a1b2c9e0d1f2a3b4c5d6',
       email: 'fabio.nunes@empresa.com',
+      roles: [],
     });
   });
   it('validate não deve repassar iat nem exp', () => {
@@ -24,6 +25,6 @@ describe('JwtStrategy', () => {
       iat: 1,
       exp: 2,
     } as never);
-    expect(Object.keys(usuario)).toEqual(['userId', 'email']);
+    expect(Object.keys(usuario)).toEqual(['userId', 'email', 'roles']);
   });
 });

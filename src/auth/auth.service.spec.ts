@@ -45,16 +45,33 @@ describe('AuthService', () => {
     expect(payload.sub).toBe('64f3a1b2c9e0d1f2a3b4c5d6');
     expect(payload.email).toBe('elisa@empresa.com');
   });
-  
+  // Cole ANTES do teste "o token expira em 1 dia" (dentro do describe):
+  it('o token leva as roles do usuário (Aula 32)', async () => {
+    usuariosService.validarCredenciais.mockResolvedValue({
+      _id: 'abc',
+      email: 'helena@empresa.com',
+      roles: ['admin'],
+    });
+    const { access_token } = await service.login('a', 'b');
+    const payload = await jwt.verifyAsync(access_token);
+    expect(payload.roles).toEqual(['admin']);
+  });
+  it('usuário sem roles gera token com roles vazias', async () => {
+    usuariosService.validarCredenciais.mockResolvedValue({
+      _id: 'abc',
+      email: 'a@a.com',
+    });
+    const { access_token } = await service.login('a', 'b');
+    const payload = await jwt.verifyAsync(access_token);
+    expect(payload.roles).toEqual([]);
+  });
+
   it('o token expira em 1 dia (exp - iat = 86400)', async () => {
     usuariosService.validarCredenciais.mockResolvedValue({
       _id: 'abc',
       email: 'a@a.com',
     });
-    const { access_token } = await service.login(
-      'a',
-      'b',
-    );
+    const { access_token } = await service.login('a', 'b');
     const payload = await jwt.verifyAsync(access_token);
     expect(payload.exp - payload.iat).toBe(86400);
   });

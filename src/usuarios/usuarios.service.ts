@@ -6,12 +6,10 @@ import { CreateUsuarioDto } from './dto/create-usuario.dto.js';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto.js';
 import { Usuario } from './schemas/usuario.schema.js';
 import type { UsuarioDocument } from './schemas/usuario.schema.js';
-
 // Hash bcrypt (custo 10) de uma senha qualquer: usado só para
 // igualar o tempo de resposta quando o e-mail não existe.
 const HASH_FALSO =
   '$2b$10$KcdZ7uDvIXunCKX0M0AxLew9yWGGdFaBxsxAAk0mDF37g76BBHME6';
-
 // Aula 27: os erros do banco (E11000, CastError...) sobem
 // intactos até o MongoExceptionFilter global.
 @Injectable()
@@ -21,8 +19,16 @@ export class UsuariosService {
     private readonly usuarioModel: Model<Usuario>,
   ) {}
   async create(dto: CreateUsuarioDto) {
+    // Aula 32: copia SÓ os campos permitidos. O TypeScript não
+    // filtra o corpo em runtime: sem isto, quem enviasse
+    // {"roles":["admin"]} no cadastro viraria admin.
+    const { nome, email, senha } = dto;
     // create() usa save() por baixo: o hook roda.
-    await this.usuarioModel.create(dto);
+    await this.usuarioModel.create({
+      nome,
+      email,
+      senha,
+    });
     // Devolve sem a senha (nem o hash).
     return this.usuarioModel
       .findOne({
@@ -40,7 +46,6 @@ export class UsuariosService {
     }
     return usuario;
   }
-
   // Atenção: findByIdAndUpdate NÃO dispara o hook pre('save').
   // Por isso buscamos o documento, alteramos e usamos save().
   async update(id: string, dto: UpdateUsuarioDto) {
@@ -55,7 +60,6 @@ export class UsuariosService {
     await usuario.save();
     return this.findOne(id);
   }
-
   // Aula 30: a conferência de e-mail e senha foi extraída
   // para cá, para ser reaproveitada pelo login (AuthService).
   // Devolve o usuário se as credenciais conferem, ou null.
@@ -78,7 +82,6 @@ export class UsuariosService {
     const senhaValida = await bcrypt.compare(senha, hash);
     return usuario && senhaValida ? usuario : null;
   }
-  
   // Aula 29: Verificação Extra. Agora é só uma casca sobre o
   // validarCredenciais(); o comportamento público não mudou.
   async validar(email: string, senha: string): Promise<string> {

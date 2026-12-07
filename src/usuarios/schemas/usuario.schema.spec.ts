@@ -27,6 +27,36 @@ describe('UsuarioSchema (hook pre-save)', () => {
       email: 'ana@empresa.com',
       senha,
     });
+  // Cole ANTES do teste "deve criptografar a senha de um usuário novo":
+  it('usuário novo nasce com o perfil operador (Aula 32)', () => {
+    const doc = new Modelo({
+      nome: 'Ana',
+      email: 'ana@empresa.com',
+      senha: 'minhaSenha123',
+    });
+    expect(Array.from(doc.roles)).toEqual(['operador']);
+    expect(doc.validateSync()).toBeUndefined();
+  });
+  it('aceita o perfil admin', () => {
+    const doc = new Modelo({
+      nome: 'Ana',
+      email: 'ana@empresa.com',
+      senha: 'x',
+      roles: ['admin'],
+    });
+    expect(doc.validateSync()).toBeUndefined();
+  });
+  it('recusa um perfil fora do enum', () => {
+    const doc = new Modelo({
+      nome: 'Ana',
+      email: 'ana@empresa.com',
+      senha: 'x',
+      roles: ['superusuario'],
+    });
+    const erro = doc.validateSync();
+    expect(erro).toBeDefined();
+    expect(Object.keys(erro?.errors ?? {})).toEqual(['roles.0']);
+  });
   it('deve criptografar a senha de um usuário novo', async () => {
     const doc = new Modelo({
       nome: 'Ana',

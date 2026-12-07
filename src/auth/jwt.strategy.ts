@@ -2,13 +2,19 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
+import { Role } from './role.enum.js';
 
 // O que o login (Aula 30) colocou dentro do token.
+
 export interface JwtPayload {
   sub: string;
   email: string;
+  // Aula 32: tokens antigos (da Aula 30) não trazem roles.
+  roles?: Role[];
 }
+
 // Aula 31: ensina o Passport a ler e conferir o token JWT.
+
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(configService: ConfigService) {
@@ -27,6 +33,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     return {
       userId: payload.sub,
       email: payload.email,
+      roles: payload.roles ?? [],
     };
   }
 }
