@@ -1,6 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
+import { loginRateLimit } from './common/rate-limit.js';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import type { Connection } from 'mongoose';
@@ -114,5 +115,7 @@ export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     // Aplicado a todas as rotas da aplicação.
     consumer.apply(LoggerMiddleware).forRoutes('*');
+    // Aula 34: no máximo 10 logins por minuto por IP.
+    consumer.apply(loginRateLimit).forRoutes('auth/login');
   }
 }
